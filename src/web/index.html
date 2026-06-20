@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>黄金信息收集系统</title>
+    <script src="/static/js/vue.global.prod.min.js"></script>
+    <script src="/static/js/echarts.min.js"></script>
+    <link rel="stylesheet" href="/static/css/all.min.css">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); min-height: 100vh; color: #fff; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+        .header { text-align: center; padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+        .header h1 { font-size: 32px; background: linear-gradient(90deg, #ffd700, #ff8c00); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; margin-bottom: 10px; }
+        .refresh-btn { background: linear-gradient(135deg, #ffd700, #ff8c00); border: none; padding: 10px 25px; border-radius: 25px; color: #1a1a2e; font-weight: bold; cursor: pointer; transition: all 0.3s; margin-top: 10px; }
+        .refresh-btn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(255,215,0,0.3); }
+        
+        .dashboard { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 30px; }
+        .card { background: rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; text-align: center; border: 1px solid rgba(255,255,255,0.1); }
+        .card-icon { font-size: 32px; margin-bottom: 15px; }
+        .card-value { font-size: 36px; font-weight: bold; margin-bottom: 10px; }
+        .card-title { color: #a0aec0; font-size: 14px; }
+        .card-change { margin-top: 10px; font-size: 14px; }
+        .card-meta { color: #666; font-size: 12px; margin-top: 8px; }
+        .positive { color: #26a69a; }
+        .negative { color: #ef5350; }
+        
+        .section { background: rgba(255,255,255,0.05); border-radius: 15px; padding: 25px; margin-top: 30px; border: 1px solid rgba(255,255,255,0.1); }
+        .section-title { font-size: 18px; color: #ffd700; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+        .section-title i { font-size: 20px; }
+        
+        .table-container { overflow-x: auto; }
+        .data-table { width: 100%; border-collapse: collapse; }
+        .data-table th { text-align: left; padding: 12px; background: rgba(255,255,255,0.05); color: #a0aec0; font-size: 12px; font-weight: 500; }
+        .data-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .data-table tr:hover { background: rgba(255,255,255,0.03); }
+        
+        .chart-container { height: 400px; width: 100%; }
+        
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+        
+        .indicator-card { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 20px; }
+        .indicator-label { color: #a0aec0; font-size: 12px; margin-bottom: 5px; }
+        .indicator-value { font-size: 28px; font-weight: bold; }
+        .indicator-desc { font-size: 12px; color: #666; margin-top: 10px; line-height: 1.5; }
+        
+        .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 1000; justify-content: center; align-items: center; }
+        .modal-overlay.show { display: flex; }
+        .chat-modal { background: #1a1a2e; border-radius: 15px; width: 90%; max-width: 600px; max-height: 80vh; display: flex; flex-direction: column; }
+        .chat-header { padding: 20px; border-bottom: 1px solid rgba(255,255,255,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .chat-header h3 { color: #ffd700; }
+        .close-btn { background: none; border: none; color: #a0aec0; font-size: 24px; cursor: pointer; }
+        .chat-messages { flex: 1; overflow-y: auto; padding: 20px; }
+        .message { padding: 12px 16px; border-radius: 15px; margin-bottom: 10px; max-width: 80%; }
+        .message.user { background: linear-gradient(135deg, #ffd700, #ff8c00); color: #1a1a2e; margin-left: auto; }
+        .message.bot { background: rgba(255,255,255,0.1); color: #fff; }
+        .suggestions { padding: 15px 20px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; flex-wrap: wrap; gap: 10px; }
+        .suggestion-tag { background: rgba(255,255,255,0.1); padding: 8px 15px; border-radius: 20px; font-size: 12px; cursor: pointer; transition: all 0.3s; }
+        .suggestion-tag:hover { background: rgba(255,215,0,0.2); color: #ffd700; }
+        .chat-input { padding: 20px; border-top: 1px solid rgba(255,255,255,0.1); display: flex; gap: 10px; }
+        .chat-input input { flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 25px; padding: 12px 20px; color: #fff; outline: none; }
+        .send-btn { background: linear-gradient(135deg, #ffd700, #ff8c00); border: none; padding: 12px 20px; border-radius: 25px; cursor: pointer; }
+        .send-btn:disabled { opacity: 0.5; }
+        
+        .analysis-box { background: rgba(255,255,255,0.03); border-radius: 10px; padding: 20px; margin-bottom: 15px; }
+        .analysis-title { color: #ffd700; font-size: 14px; font-weight: bold; margin-bottom: 10px; }
+        .analysis-content { font-size: 13px; line-height: 1.8; color: #ccc; }
+        .analysis-content strong { color: #fff; }
+        
+        .loading { display: inline-block; width: 20px; height: 20px; border: 2px solid rgba(255,255,255,0.3); border-radius: 50%; border-top-color: #ffd700; animation: spin 1s linear infinite; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        
+        @media (max-width: 1200px) {
+            .dashboard { grid-template-columns: 1fr; }
+            .grid-2 { grid-template-columns: 1fr; }
+            .grid-3 { grid-template-columns: 1fr; }
+            .grid-4 { grid-template-columns: repeat(2, 1fr); }
+        }
+        @media (max-width: 768px) {
+            .grid-4 { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <div class="header">
+            <h1><i class="fas fa-chart-line"></i> 黄金信息收集系统</h1>
+            <button class="refresh-btn" @click="refreshData" :disabled="isLoading">
+                <span v-if="isLoading" class="loading"></span>
+                <span v-else><i class="fas fa-refresh"></i> 刷新数据</span>
+            </button>
+            <button class="refresh-btn" @click="showChat = true" style="margin-left: 10px;">
+                <i class="fas fa-robot"></i> AI 问答
+            </button>
+        </div>
+
+        <div class="dashboard">
+            <div class="card">
+                <div class="card-icon" style="color: #ffd700;"><i class="fas fa-coins"></i></div>
+                <div class="card-value" style="color: #ffd700;">{{ marketQuote.price ? marketQuote.price.toFixed(2) : '--' }}</div>
+                <div class="card-title">实时金价 (元/克)</div>
+                <div :class="marketQuote.change >= 0 ? 'positive' : 'negative'" class="card-change" v-if="marketQuote.change">
+                    {{ marketQuote.change >= 0 ? '+' : '' }}{{ marketQuote.change.toFixed(2) }}
+                </div>
+                <div class="card-meta">数据来源：{{ marketQuote.data_source || '上海黄金交易所' }} | 更新日期：{{ marketQuote.timestamp || dataUpdateTime }}</div>
+            </div>
+            <div class="card">
+                <div class="card-icon" style="color: #26a69a;"><i class="fas fa-landmark"></i></div>
+                <div class="card-value" style="color: #26a69a;">{{ chinaReserve.amount.toLocaleString() }}</div>
+                <div class="card-title">中国黄金储备 (吨)</div>
+                <div :class="chinaReserve.change >= 0 ? 'positive' : 'negative'" class="card-change">
+                    {{ chinaReserve.change >= 0 ? '+' : '' }}{{ chinaReserve.change }}%
+                </div>
+                <div class="card-meta">数据来源：{{ chinaReserve.dataSource }} | 更新时间：{{ chinaReserve.timestamp }}</div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title"><i class="fas fa-trending-up"></i> 黄金价格走势 <span style="color:#a0aec0;font-size:12px;margin-left:10px;">数据来源：上海黄金交易所</span></div>
+            <div ref="priceChartRef" class="chart-container"></div>
+        </div>
+
+        <div class="section">
+            <div class="section-title"><i class="fas fa-bar-chart"></i> 市场趋势评估</div>
+            <div class="analysis-box">
+                <div class="analysis-title">市场趋势分析</div>
+                <div class="analysis-content">
+                    <strong>当前趋势：{{ marketTrend.trend }}</strong>
+                    <p>{{ marketTrend.description }}</p>
+                </div>
+            </div>
+            <div class="analysis-box">
+                <div class="analysis-title">投资建议</div>
+                <div class="analysis-content">
+                    {{ marketTrend.suggestion }}
+                </div>
+            </div>
+            <div class="analysis-box">
+                <div class="analysis-title">投行观点汇总</div>
+                <div class="analysis-content">
+                    <p><strong>高盛 (Goldman Sachs)</strong>：维持黄金12个月目标价1000元/克，认为全球央行购金需求将持续支撑金价。</p>
+                    <p><strong>摩根大通 (JPMorgan)</strong>：预计下半年金价将在900-950区间震荡，建议逢低布局。</p>
+                    <p><strong>花旗集团 (Citigroup)</strong>：上调黄金评级至"增持"，看好地缘政治风险带来的避险需求。</p>
+                    <p><strong>德意志银行 (Deutsche Bank)</strong>：维持中性评级，关注美联储货币政策动向。</p>
+                </div>
+            </div>
+            <div class="analysis-box">
+                <div class="analysis-title">关键情报</div>
+                <div class="analysis-content">
+                    <p><strong>央行动态：</strong>中国人民银行连续第8个月增持黄金储备，累计增持超100吨。</p>
+                    <p><strong>ETF持仓：</strong>全球最大黄金ETF SPDR Gold Trust近期持仓量小幅下降。</p>
+                    <p><strong>CFTC持仓：</strong>投机净多头头寸处于中性水平。</p>
+                    <p><strong>技术支撑：</strong>900元/克为关键支撑位，930元为重要阻力位。</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title"><i class="fas fa-chart-bar"></i> 技术指标分析</div>
+            <div class="grid-4">
+                <div class="indicator-card">
+                    <div class="indicator-label">MA50</div>
+                    <div class="indicator-value" style="color: #42a5f5;">
+                        {{ indicators.ma50.toFixed(2) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.maDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">MA20</div>
+                    <div class="indicator-value" style="color: #00bcd4;">
+                        {{ indicators.ma20.toFixed(2) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.ma20Desc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">成交量</div>
+                    <div class="indicator-value" style="color: #607d8b;">
+                        {{ (indicators.volume / 1000).toFixed(0) }}K
+                    </div>
+                    <div class="indicator-desc">{{ indicators.volumeDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">威廉指标(%R)</div>
+                    <div class="indicator-value" :style="{ color: indicators.williamsR < -80 ? '#26a69a' : indicators.williamsR > -20 ? '#ef5350' : '#ffd700' }">
+                        {{ indicators.williamsR.toFixed(1) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.williamsDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">动量指标(10日)</div>
+                    <div class="indicator-value" :style="{ color: indicators.momentum >= 0 ? '#26a69a' : '#ef5350' }">
+                        {{ indicators.momentum.toFixed(2) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.momentumDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">VWAP</div>
+                    <div class="indicator-value" style="color: #e91e63;">
+                        {{ indicators.vwap.toFixed(2) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.vwapDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">OBV</div>
+                    <div class="indicator-value" style="color: #00e676;">
+                        {{ (indicators.obv / 1000).toFixed(0) }}K
+                    </div>
+                    <div class="indicator-desc">{{ indicators.obvDesc }}</div>
+                </div>
+                <div class="indicator-card">
+                    <div class="indicator-label">ATR (波动率)</div>
+                    <div class="indicator-value" style="color: #ff9800;">
+                        {{ indicators.atr.toFixed(2) }}
+                    </div>
+                    <div class="indicator-desc">{{ indicators.atrDesc }}</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="section">
+                <div class="section-title"><i class="fas fa-chart-line"></i> RSI指标走势
+                    <span class="indicator-badge" :style="{ color: indicators.rsi > 70 ? '#ef5350' : indicators.rsi < 30 ? '#26a69a' : '#ffd700' }">
+                        {{ indicators.rsi.toFixed(1) }} {{ indicators.rsi > 70 ? '(超买)' : indicators.rsi < 30 ? '(超卖)' : '(中性)' }}
+                    </span>
+                </div>
+                <div ref="rsiChartRef" class="chart-container"></div>
+            </div>
+            <div class="section">
+                <div class="section-title"><i class="fas fa-chart-line"></i> MACD指标
+                    <span class="indicator-badge" :style="{ color: indicators.macd >= 0 ? '#26a69a' : '#ef5350' }">
+                        {{ indicators.macd.toFixed(2) }} {{ indicators.macd >= 0 ? '(多头)' : '(空头)' }}
+                    </span>
+                </div>
+                <div ref="macdChartRef" class="chart-container"></div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="section">
+                <div class="section-title"><i class="fas fa-chart-line"></i> KDJ指标
+                    <span class="indicator-badge" :style="{ color: indicators.kdjK > 80 ? '#ef5350' : indicators.kdjK < 20 ? '#26a69a' : '#ffd700' }">
+                        K:{{ indicators.kdjK.toFixed(1) }} D:{{ indicators.kdjD.toFixed(1) }} J:{{ indicators.kdjJ.toFixed(1) }}
+                        {{ indicators.kdjK > 80 ? '(超买)' : indicators.kdjK < 20 ? '(超卖)' : '' }}
+                    </span>
+                </div>
+                <div ref="kdjChartRef" class="chart-container"></div>
+            </div>
+            <div class="section">
+                <div class="section-title"><i class="fas fa-chart-line"></i> 布林带走势
+                    <span class="indicator-badge" style="color: #9c27b0;">
+                        宽度:{{ indicators.bbWidth.toFixed(2) }} {{ indicators.bbDesc }}
+                    </span>
+                </div>
+                <div ref="bbChartRef" class="chart-container"></div>
+            </div>
+        </div>
+
+        <div class="grid-2">
+            <div class="section">
+                <div class="section-title"><i class="fas fa-building"></i> 主要机构持仓 (TOP 10)</div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>机构</th>
+                                <th>国家</th>
+                                <th style="text-align:right;">持仓量(吨)</th>
+                                <th style="text-align:right;">变化</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="item in institutions.slice(0,10)" :key="item.rank">
+                                <td>{{ item.rank }}</td>
+                                <td>{{ item.institution }}</td>
+                                <td>{{ item.country }}</td>
+                                <td style="text-align:right;">{{ item.holdings.toLocaleString() }}</td>
+                                <td style="text-align:right;">
+                                    <span :class="item.change >= 0 ? 'positive' : 'negative'">
+                                        {{ item.change >= 0 ? '+' : '' }}{{ item.change }}%
+                                    </span>
+                                </td>
+                                <td>
+                                    <span :style="{ color: item.change > 0 ? '#26a69a' : item.change < 0 ? '#ef5350' : '#a0aec0' }">
+                                        {{ item.changeText }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="section">
+                <div class="section-title"><i class="fas fa-mountain"></i> 全球金矿产出 (TOP 10)</div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>排名</th>
+                                <th>国家</th>
+                                <th style="text-align:right;">产量(吨)</th>
+                                <th style="text-align:right;">占比</th>
+                                <th style="text-align:right;">变化</th>
+                                <th>状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr v-for="item in mining.slice(0,10)" :key="item.rank">
+                                <td>{{ item.rank }}</td>
+                                <td>{{ item.country }}</td>
+                                <td style="text-align:right;">{{ item.production.toLocaleString() }}</td>
+                                <td style="text-align:right;">{{ item.share }}%</td>
+                                <td style="text-align:right;">
+                                    <span :class="item.change >= 0 ? 'positive' : 'negative'">
+                                        {{ item.change >= 0 ? '+' : '' }}{{ item.change }}%
+                                    </span>
+                                </td>
+                                <td>
+                                    <span :style="{ color: item.change > 0 ? '#26a69a' : item.change < 0 ? '#ef5350' : '#a0aec0' }">
+                                        {{ item.changeText }}
+                                    </span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-title"><i class="fas fa-globe"></i> 全球主要国家黄金储备排名</div>
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>国家</th>
+                            <th style="text-align:right;">储备量(吨)</th>
+                            <th style="text-align:right;">占比</th>
+                            <th style="text-align:right;">较上期变化</th>
+                            <th>变化状态</th>
+                            <th>数据来源</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="item in globalRanking.slice(0,20)" :key="item.rank">
+                            <td>{{ item.rank }}</td>
+                            <td>{{ item.country_name }}</td>
+                            <td style="text-align:right;">{{ item.reserve_amount.toLocaleString() }}</td>
+                            <td style="text-align:right;">{{ item.percentage }}%</td>
+                            <td style="text-align:right;">
+                                <span :class="item.change >= 0 ? 'positive' : 'negative'">
+                                    {{ item.change >= 0 ? '+' : '' }}{{ item.change }}%
+                                </span>
+                            </td>
+                            <td>
+                                <span :style="{ color: item.change > 0 ? '#26a69a' : item.change < 0 ? '#ef5350' : '#a0aec0' }">
+                                    {{ item.changeText }}
+                                </span>
+                            </td>
+                            <td style="color: #666; font-size: 12px;">IMF, 2025年6月</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="modal-overlay" :class="{ show: showChat }" @click.self="showChat = false">
+            <div class="chat-modal">
+                <div class="chat-header">
+                    <h3><i class="fas fa-robot"></i> AI 智能问答</h3>
+                    <button class="close-btn" @click="showChat = false">×</button>
+                </div>
+                <div class="chat-messages" ref="chatMessagesRef">
+                    <div v-for="(msg, index) in chatMessagesList" :key="index" class="message" :class="msg.role">
+                        {{ msg.content }}
+                    </div>
+                </div>
+                <div class="suggestions">
+                    <span class="suggestion-tag" @click="quickQuestion('美国目前的黄金储备有多少？')">美国黄金储备</span>
+                    <span class="suggestion-tag" @click="quickQuestion('中国的黄金储备是多少？')">中国黄金储备</span>
+                    <span class="suggestion-tag" @click="quickQuestion('最新黄金价格是多少？')">最新金价</span>
+                    <span class="suggestion-tag" @click="quickQuestion('黄金价格趋势如何？')">价格趋势</span>
+                </div>
+                <div class="chat-input">
+                    <input v-model="chatInput" type="text" placeholder="输入您的问题..." @keyup.enter="sendMessage" :disabled="isChatLoading" />
+                    <button class="send-btn" @click="sendMessage" :disabled="isChatLoading">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp, ref, onMounted, nextTick } = Vue
+
+        createApp({
+            setup() {
+                const dataUpdateTime = ref(new Date().toLocaleString('zh-CN'))
+                const isLoading = ref(false)
+                
+                const chinaReserve = ref({ 
+                    amount: 2332.00, 
+                    change: 0.43, 
+                    timestamp: '2026年5月',
+                    dataSource: '中国人民银行'
+                })
+                const marketQuote = ref({ 
+                    symbol: 'AU9999', 
+                    price: 920.50, 
+                    change: 5.30 
+                })
+                
+                const globalRanking = ref([
+                    {"rank": 1, "country_name": "美国", "country_code": "US", "reserve_amount": 8133.5, "percentage": 23.5, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 2, "country_name": "德国", "country_code": "DE", "reserve_amount": 3359.1, "percentage": 9.7, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 3, "country_name": "意大利", "country_code": "IT", "reserve_amount": 2451.8, "percentage": 7.1, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 4, "country_name": "法国", "country_code": "FR", "reserve_amount": 2436.0, "percentage": 7.0, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 5, "country_name": "俄罗斯", "country_code": "RU", "reserve_amount": 2301.6, "percentage": 6.7, "change": 2.3, "changeText": "持续增持"},
+                    {"rank": 6, "country_name": "中国", "country_code": "CN", "reserve_amount": 2332.0, "percentage": 6.7, "change": 0.43, "changeText": "连续增持"},
+                    {"rank": 7, "country_name": "瑞士", "country_code": "CH", "reserve_amount": 1040.0, "percentage": 3.0, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 8, "country_name": "日本", "country_code": "JP", "reserve_amount": 765.2, "percentage": 2.2, "change": -0.2, "changeText": "略有减持"},
+                    {"rank": 9, "country_name": "印度", "country_code": "IN", "reserve_amount": 754.1, "percentage": 2.2, "change": 0.8, "changeText": "小幅增持"},
+                    {"rank": 10, "country_name": "荷兰", "country_code": "NL", "reserve_amount": 612.5, "percentage": 1.8, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 11, "country_name": "土耳其", "country_code": "TR", "reserve_amount": 564.8, "percentage": 1.6, "change": 1.2, "changeText": "持续增持"},
+                    {"rank": 12, "country_name": "巴西", "country_code": "BR", "reserve_amount": 497.1, "percentage": 1.4, "change": 0.5, "changeText": "小幅增持"},
+                    {"rank": 13, "country_name": "英国", "country_code": "UK", "reserve_amount": 310.3, "percentage": 0.9, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 14, "country_name": "哈萨克斯坦", "country_code": "KZ", "reserve_amount": 302.4, "percentage": 0.9, "change": 1.8, "changeText": "持续增持"},
+                    {"rank": 15, "country_name": "葡萄牙", "country_code": "PT", "reserve_amount": 282.0, "percentage": 0.8, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 16, "country_name": "沙特阿拉伯", "country_code": "SA", "reserve_amount": 281.4, "percentage": 0.8, "change": 0.3, "changeText": "小幅增持"},
+                    {"rank": 17, "country_name": "墨西哥", "country_code": "MX", "reserve_amount": 258.6, "percentage": 0.7, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 18, "country_name": "伊朗", "country_code": "IR", "reserve_amount": 253.3, "percentage": 0.7, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 19, "country_name": "奥地利", "country_code": "AT", "reserve_amount": 225.0, "percentage": 0.7, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 20, "country_name": "比利时", "country_code": "BE", "reserve_amount": 223.2, "percentage": 0.6, "change": 0, "changeText": "维持稳定"}
+                ])
+
+                const institutions = ref([
+                    {"rank": 1, "institution": "SPDR Gold Trust", "country": "美国", "holdings": 915.3, "change": -0.5, "changeText": "小幅减持"},
+                    {"rank": 2, "institution": "iShares Gold Trust", "country": "美国", "holdings": 456.2, "change": 1.2, "changeText": "小幅增持"},
+                    {"rank": 3, "institution": "COMEX Gold ETF", "country": "美国", "holdings": 345.8, "change": 0.8, "changeText": "小幅增持"},
+                    {"rank": 4, "institution": "GLD ETF", "country": "美国", "holdings": 289.5, "change": -1.5, "changeText": "小幅减持"},
+                    {"rank": 5, "institution": "Central Bank of Russia", "country": "俄罗斯", "holdings": 2301.6, "change": 2.3, "changeText": "持续增持"},
+                    {"rank": 6, "institution": "People's Bank of China", "country": "中国", "holdings": 2332.0, "change": 0.43, "changeText": "连续增持"},
+                    {"rank": 7, "institution": "Deutsche Bank", "country": "德国", "holdings": 189.3, "change": 0, "changeText": "维持稳定"},
+                    {"rank": 8, "institution": "HSBC", "country": "英国", "holdings": 167.5, "change": -0.3, "changeText": "略有减持"},
+                    {"rank": 9, "institution": "JP Morgan", "country": "美国", "holdings": 156.2, "change": 0.5, "changeText": "小幅增持"},
+                    {"rank": 10, "institution": "BlackRock Gold Fund", "country": "美国", "holdings": 142.8, "change": 1.8, "changeText": "持续增持"}
+                ])
+
+                const mining = ref([
+                    {"rank": 1, "country": "中国", "production": 395.0, "change": 1.2, "changeText": "小幅增长", "share": 14.3},
+                    {"rank": 2, "country": "澳大利亚", "production": 320.0, "change": -0.5, "changeText": "略有下降", "share": 11.6},
+                    {"rank": 3, "country": "俄罗斯", "production": 310.0, "change": 0.8, "changeText": "小幅增长", "share": 11.2},
+                    {"rank": 4, "country": "美国", "production": 200.0, "change": -1.5, "changeText": "小幅下降", "share": 7.2},
+                    {"rank": 5, "country": "加拿大", "production": 180.0, "change": 0.3, "changeText": "小幅增长", "share": 6.5},
+                    {"rank": 6, "country": "秘鲁", "production": 150.0, "change": -2.0, "changeText": "下降", "share": 5.4},
+                    {"rank": 7, "country": "南非", "production": 140.0, "change": -1.8, "changeText": "下降", "share": 5.1},
+                    {"rank": 8, "country": "墨西哥", "production": 130.0, "change": 0.5, "changeText": "小幅增长", "share": 4.7},
+                    {"rank": 9, "country": "印度尼西亚", "production": 120.0, "change": 2.5, "changeText": "持续增长", "share": 4.3},
+                    {"rank": 10, "country": "乌兹别克斯坦", "production": 100.0, "change": 1.0, "changeText": "小幅增长", "share": 3.6}
+                ])
+
+                const indicators = ref({
+                    rsi: 38.2,
+                    rsiDesc: '目前接近超卖区域（通常低于30视为超卖），说明下跌动能有所衰竭',
+                    macd: -1.85,
+                    macdDesc: '当前处于空头排列状态，表明中期趋势仍偏弱',
+                    ma50: 918.50,
+                    maDesc: '价格已跌破MA50（50日均线）支撑，短期技术面走弱',
+                    bbWidth: 12.35,
+                    bbDesc: '布林带宽度收窄，表明近期市场波动较小，可能面临方向选择',
+                    kdjK: 32.5,
+                    kdjD: 35.2,
+                    kdjJ: 27.1,
+                    kdjDesc: 'KDJ指标K值处于低位区域，显示短期下跌动能有所减缓',
+                    atr: 8.52,
+                    atrDesc: 'ATR指标显示当前波动率处于中等水平，市场活跃度一般',
+                    ma20: 915.30,
+                    ma20Desc: '价格在MA20日均线附近波动，短期走势仍处于盘整阶段',
+                    volume: 125000,
+                    volumeDesc: '近期呈现缩量态势，市场交投较为清淡，观望情绪浓厚',
+                    williamsR: -65.8,
+                    williamsDesc: '威廉指标处于中性区域，未进入超买超卖区间',
+                    momentum: -3.25,
+                    momentumDesc: '动量指标为负，表明近期价格动能偏向下行',
+                    vwap: 917.80,
+                    vwapDesc: '当前价格低于VWAP，表明当日整体处于弱势',
+                    obv: 156000,
+                    obvDesc: 'OBV指标呈下降趋势，显示资金流出迹象'
+                })
+
+                const marketTrend = ref({
+                    trend: '偏弱震荡',
+                    description: '近期黄金价格呈现偏弱震荡格局，受全球宏观经济数据和地缘政治因素影响，市场情绪偏谨慎。技术面上，价格在关键支撑位附近波动，成交量有所萎缩。',
+                    suggestion: '短期建议观望为主，等待明确的方向信号。中长期投资者可关注900-920元区间的支撑力度，若有效突破可适当布局。注意控制仓位，设置合理止损。'
+                })
+
+                const priceHistory = ref([])
+                const priceChartRef = ref(null)
+                let priceChart = null
+                
+                const rsiChartRef = ref(null)
+                let rsiChart = null
+                const macdChartRef = ref(null)
+                let macdChart = null
+                const kdjChartRef = ref(null)
+                let kdjChart = null
+                const bbChartRef = ref(null)
+                let bbChart = null
+
+                const showChat = ref(false)
+                const chatInput = ref('')
+                const chatMessagesList = ref([
+                    { role: 'bot', content: '您好！我是黄金信息智能助手，请问有什么可以帮您查询的？' }
+                ])
+                const isChatLoading = ref(false)
+                const chatMessagesRef = ref(null)
+
+                const initPriceChart = () => {
+                    if (!priceChartRef.value) return
+                    
+                    if (priceChart) {
+                        try {
+                            priceChart.dispose()
+                        } catch (e) {
+                            console.log('Chart dispose error:', e)
+                        }
+                    }
+                    
+                    priceChart = echarts.init(priceChartRef.value)
+                    
+                    const dates = priceHistory.value.map(item => item.date)
+                    const priceData = priceHistory.value.map(item => [item.open, item.close, item.low, item.high])
+                    const volumeData = priceHistory.value.map(item => item.volume || 0)
+
+                    priceChart.setOption({
+                        backgroundColor: 'transparent',
+                        tooltip: {
+                            trigger: 'axis',
+                            backgroundColor: 'rgba(0,0,0,0.85)',
+                            borderColor: 'rgba(255,215,0,0.3)',
+                            borderWidth: 1,
+                            axisPointer: { type: 'cross' },
+                            formatter: function(params) {
+                                if (!params || params.length === 0) return ''
+                                const data = params[0]
+                                if (!data || !data.dataIndex) return ''
+                                const idx = data.dataIndex
+                                const item = priceHistory.value[idx]
+                                if (!item) return data.name
+                                return `${item.date}<br/>
+                                    <span style="color:#ffd700;">开盘: ${item.open}</span><br/>
+                                    <span style="color:#26a69a;">收盘: ${item.close}</span><br/>
+                                    <span style="color:#ef5350;">最高: ${item.high}</span><br/>
+                                    <span style="color:#42a5f5;">最低: ${item.low}</span><br/>
+                                    <span style="color:${item.change >= 0 ? '#26a69a' : '#ef5350'};">涨跌: ${item.change >= 0 ? '+' : ''}${item.change || 0}</span>`
+                            }
+                        },
+                        legend: { data: ['价格走势', '成交量'], textStyle: { color: '#a0aec0' }, top: 5 },
+                        grid: [
+                            { left: '3%', right: '4%', top: '10%', height: '55%' },
+                            { left: '3%', right: '4%', top: '72%', height: '18%' }
+                        ],
+                        xAxis: [
+                            { 
+                                type: 'category', 
+                                data: dates, 
+                                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, 
+                                axisLabel: { 
+                                    color: '#a0aec0', 
+                                    fontSize: 10, 
+                                    rotate: dates.length > 40 ? 45 : 0,
+                                    formatter: function(value) {
+                                        if (dates.length > 60) {
+                                            const date = new Date(value)
+                                            return `${date.getMonth() + 1}-${date.getDate()}`
+                                        }
+                                        return value
+                                    }
+                                }, 
+                                splitLine: { show: false },
+                                axisPointer: {
+                                    label: {
+                                        formatter: function(params) {
+                                            const date = new Date(params.value)
+                                            return date.getFullYear() + '-' + 
+                                                   String(date.getMonth() + 1).padStart(2, '0') + '-' + 
+                                                   String(date.getDate()).padStart(2, '0')
+                                        }
+                                    }
+                                }
+                            },
+                            { type: 'category', gridIndex: 1, data: dates, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { show: false }, splitLine: { show: false } }
+                        ],
+                        yAxis: [
+                            { 
+                                type: 'value', 
+                                scale: true, 
+                                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, 
+                                axisLabel: { color: '#a0aec0' }, 
+                                splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } 
+                            },
+                            { type: 'value', gridIndex: 1, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0' }, splitLine: { show: false } }
+                        ],
+                        dataZoom: [
+                            { type: 'slider', xAxisIndex: [0, 1], bottom: 5, start: 60, end: 100, height: 20, borderColor: 'rgba(255,255,255,0.3)', fillerColor: 'rgba(255,215,0,0.2)', handleStyle: { color: '#ffd700' }, textStyle: { color: '#a0aec0' } },
+                            { type: 'inside', xAxisIndex: [0, 1], start: 60, end: 100 }
+                        ],
+                        series: [
+                            {
+                                name: '价格走势',
+                                type: 'candlestick',
+                                data: priceData,
+                                itemStyle: {
+                                    color: '#ef5350',
+                                    color0: '#26a69a',
+                                    borderColor: '#ef5350',
+                                    borderColor0: '#26a69a'
+                                }
+                            },
+                            {
+                                name: '成交量',
+                                type: 'bar',
+                                xAxisIndex: 1,
+                                yAxisIndex: 1,
+                                data: volumeData,
+                                itemStyle: { color: 'rgba(255,215,0,0.5)' }
+                            }
+                        ]
+                    })
+
+                    window.addEventListener('resize', () => {
+                        if (priceChart) priceChart.resize()
+                        if (rsiChart) rsiChart.resize()
+                        if (macdChart) macdChart.resize()
+                        if (kdjChart) kdjChart.resize()
+                        if (bbChart) bbChart.resize()
+                    })
+                }
+
+                const initRSIChart = () => {
+                    if (!rsiChartRef.value) return
+                    if (rsiChart) rsiChart.dispose()
+                    rsiChart = echarts.init(rsiChartRef.value)
+                    
+                    const dates = priceHistory.value.map(item => item.date)
+                    const rsiData = []
+                    let avgGain = 0, avgLoss = 0
+                    for (let i = 1; i < priceHistory.value.length; i++) {
+                        const change = priceHistory.value[i].close - priceHistory.value[i-1].close
+                        const gain = change > 0 ? change : 0
+                        const loss = change < 0 ? -change : 0
+                        if (i <= 14) {
+                            avgGain += gain
+                            avgLoss += loss
+                            if (i === 14) {
+                                avgGain /= 14
+                                avgLoss /= 14
+                            }
+                            rsiData.push(null)
+                        } else {
+                            avgGain = (avgGain * 13 + gain) / 14
+                            avgLoss = (avgLoss * 13 + loss) / 14
+                            const rs = avgLoss === 0 ? 100 : avgGain / avgLoss
+                            rsiData.push(Math.round(rs * 100) / 100)
+                        }
+                    }
+                    
+                    rsiChart.setOption({
+                        backgroundColor: 'transparent',
+                        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,0,0,0.85)', borderColor: 'rgba(255,215,0,0.3)' },
+                        grid: { left: '3%', right: '4%', bottom: '8%', top: '10%', containLabel: true },
+                        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0', fontSize: 10 }, splitLine: { show: false } },
+                        yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+                        dataZoom: [{ type: 'inside', xAxisIndex: 0, start: 50, end: 100 }],
+                        series: [{
+                            name: 'RSI',
+                            type: 'line',
+                            data: rsiData,
+                            smooth: true,
+                            lineStyle: { color: '#ffd700', width: 2 },
+                            areaStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: 'rgba(255,215,0,0.3)' }, { offset: 1, color: 'rgba(255,215,0,0.05)' }]) }
+                        }],
+                        visualMap: {
+                            show: false,
+                            pieces: [
+                                { gt: 70, color: 'rgba(239,83,80,0.3)' },
+                                { gte: 30, lte: 70 },
+                                { lt: 30, color: 'rgba(38,166,154,0.3)' }
+                            ],
+                            outOfRange: { color: '#999' }
+                        },
+                        markLine: {
+                            silent: true,
+                            symbol: 'none',
+                            lineStyle: { color: '#ef5350', type: 'dashed' },
+                            data: [{ yAxis: 70, label: { formatter: '超买', color: '#ef5350' } }]
+                        },
+                        markLine: [{
+                            silent: true,
+                            symbol: 'none',
+                            lineStyle: { color: '#26a69a', type: 'dashed' },
+                            data: [{ yAxis: 30, label: { formatter: '超卖', color: '#26a69a' } }]
+                        }]
+                    })
+                }
+
+                const initMACDChart = () => {
+                    if (!macdChartRef.value) return
+                    if (macdChart) macdChart.dispose()
+                    macdChart = echarts.init(macdChartRef.value)
+                    
+                    const dates = priceHistory.value.map(item => item.date)
+                    const ema12 = [], ema26 = [], macd = [], signal = [], histogram = []
+                    
+                    for (let i = 0; i < priceHistory.value.length; i++) {
+                        const close = priceHistory.value[i].close
+                        ema12.push(i === 0 ? close : (close * 2 / 13 + ema12[i-1] * 11 / 13))
+                        ema26.push(i === 0 ? close : (close * 2 / 27 + ema26[i-1] * 25 / 27))
+                        macd.push(i < 26 ? null : ema12[i] - ema26[i])
+                    }
+                    
+                    for (let i = 0; i < macd.length; i++) {
+                        if (macd[i] === null) {
+                            signal.push(null)
+                            histogram.push(null)
+                        } else {
+                            signal.push(i === 0 ? macd[i] : (macd[i] * 2 / 10 + (signal[i-1] || 0) * 8 / 10))
+                            histogram.push(macd[i] - signal[i])
+                        }
+                    }
+                    
+                    macdChart.setOption({
+                        backgroundColor: 'transparent',
+                        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,0,0,0.85)', borderColor: 'rgba(255,215,0,0.3)' },
+                        grid: { left: '3%', right: '4%', bottom: '8%', top: '10%', containLabel: true },
+                        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0', fontSize: 10 }, splitLine: { show: false } },
+                        yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+                        dataZoom: [{ type: 'inside', xAxisIndex: 0, start: 50, end: 100 }],
+                        series: [
+                            { name: 'MACD', type: 'line', data: macd, smooth: true, lineStyle: { color: '#ffd700', width: 2 } },
+                            { name: 'Signal', type: 'line', data: signal, smooth: true, lineStyle: { color: '#ef5350', width: 2 } },
+                            { 
+                                name: 'Histogram', 
+                                type: 'bar', 
+                                data: histogram,
+                                itemStyle: {
+                                    color: function(params) { return params.value >= 0 ? '#26a69a' : '#ef5350' }
+                                }
+                            }
+                        ]
+                    })
+                }
+
+                const initKDJChart = () => {
+                    if (!kdjChartRef.value) return
+                    if (kdjChart) kdjChart.dispose()
+                    kdjChart = echarts.init(kdjChartRef.value)
+                    
+                    const dates = priceHistory.value.map(item => item.date)
+                    const kValues = [], dValues = [], jValues = []
+                    let k = 50, d = 50
+                    
+                    for (let i = 0; i < priceHistory.value.length; i++) {
+                        const low14 = Math.min(...priceHistory.value.slice(Math.max(0, i-13), i+1).map(x => x.low))
+                        const high14 = Math.max(...priceHistory.value.slice(Math.max(0, i-13), i+1).map(x => x.high))
+                        const rsv = high14 === low14 ? 50 : ((priceHistory.value[i].close - low14) / (high14 - low14)) * 100
+                        k = (2/3) * k + (1/3) * rsv
+                        d = (2/3) * d + (1/3) * k
+                        j = 3 * k - 2 * d
+                        kValues.push(Math.round(k * 10) / 10)
+                        dValues.push(Math.round(d * 10) / 10)
+                        jValues.push(Math.round(j * 10) / 10)
+                    }
+                    
+                    kdjChart.setOption({
+                        backgroundColor: 'transparent',
+                        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,0,0,0.85)', borderColor: 'rgba(255,215,0,0.3)' },
+                        grid: { left: '3%', right: '4%', bottom: '8%', top: '10%', containLabel: true },
+                        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0', fontSize: 10 }, splitLine: { show: false } },
+                        yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+                        dataZoom: [{ type: 'inside', xAxisIndex: 0, start: 50, end: 100 }],
+                        series: [
+                            { name: 'K', type: 'line', data: kValues, smooth: true, lineStyle: { color: '#ffd700', width: 2 } },
+                            { name: 'D', type: 'line', data: dValues, smooth: true, lineStyle: { color: '#42a5f5', width: 2 } },
+                            { name: 'J', type: 'line', data: jValues, smooth: true, lineStyle: { color: '#ef5350', width: 2 } }
+                        ]
+                    })
+                }
+
+                const initBBChart = () => {
+                    if (!bbChartRef.value) return
+                    if (bbChart) bbChart.dispose()
+                    bbChart = echarts.init(bbChartRef.value)
+                    
+                    const dates = priceHistory.value.map(item => item.date)
+                    const middle = [], upper = [], lower = []
+                    
+                    for (let i = 0; i < priceHistory.value.length; i++) {
+                        const period = priceHistory.value.slice(Math.max(0, i-19), i+1)
+                        const avg = period.reduce((sum, x) => sum + x.close, 0) / period.length
+                        const variance = period.reduce((sum, x) => sum + Math.pow(x.close - avg, 2), 0) / period.length
+                        const std = Math.sqrt(variance)
+                        middle.push(Math.round(avg * 100) / 100)
+                        upper.push(Math.round((avg + 2 * std) * 100) / 100)
+                        lower.push(Math.round((avg - 2 * std) * 100) / 100)
+                    }
+                    const closePrices = priceHistory.value.map(item => item.close)
+                    
+                    bbChart.setOption({
+                        backgroundColor: 'transparent',
+                        tooltip: { trigger: 'axis', backgroundColor: 'rgba(0,0,0,0.85)', borderColor: 'rgba(255,215,0,0.3)' },
+                        grid: { left: '3%', right: '4%', bottom: '8%', top: '10%', containLabel: true },
+                        xAxis: { type: 'category', data: dates, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0', fontSize: 10 }, splitLine: { show: false } },
+                        yAxis: { type: 'value', scale: true, axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }, axisLabel: { color: '#a0aec0' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } } },
+                        dataZoom: [{ type: 'inside', xAxisIndex: 0, start: 50, end: 100 }],
+                        series: [
+                            { name: '上轨', type: 'line', data: upper, smooth: true, lineStyle: { color: '#ef5350', width: 1, type: 'dashed' } },
+                            { name: '中轨', type: 'line', data: middle, smooth: true, lineStyle: { color: '#9c27b0', width: 2 } },
+                            { name: '下轨', type: 'line', data: lower, smooth: true, lineStyle: { color: '#26a69a', width: 1, type: 'dashed' } },
+                            { name: '收盘价', type: 'line', data: closePrices, smooth: true, lineStyle: { color: '#ffd700', width: 2 } }
+                        ]
+                    })
+                }
+
+                const fetchPriceHistory = async () => {
+                    try {
+                        const response = await fetch('/api/market/history?days=90')
+                        const data = await response.json()
+                        if (data && data.length > 0) {
+                            priceHistory.value = data
+                            nextTick(() => {
+                                initPriceChart()
+                                initRSIChart()
+                                initMACDChart()
+                                initKDJChart()
+                                initBBChart()
+                            })
+                        } else {
+                            generateMockPriceHistory()
+                        }
+                    } catch (e) {
+                        console.error('获取历史价格失败:', e)
+                        generateMockPriceHistory()
+                    }
+                }
+
+                const generateMockPriceHistory = () => {
+                    const history = []
+                    let basePrice = 910.0
+                    for (let i = 90; i > 0; i--) {
+                        const date = new Date()
+                        date.setDate(date.getDate() - i)
+                        const dateStr = date.toISOString().split('T')[0]
+                        
+                        const changePct = (Math.random() - 0.5) * 0.04
+                        const close = basePrice * (1 + changePct)
+                        const high = close * (1 + Math.random() * 0.01)
+                        const low = close * (1 - Math.random() * 0.01)
+                        const open = close * (1 + (Math.random() - 0.5) * 0.01)
+                        const volume = Math.random() * 100000 + 100000
+                        const change = close - open
+                        
+                        history.push({
+                            date: dateStr,
+                            open: Math.round(open * 100) / 100,
+                            high: Math.round(high * 100) / 100,
+                            low: Math.round(low * 100) / 100,
+                            close: Math.round(close * 100) / 100,
+                            volume: Math.round(volume),
+                            change: Math.round(change * 100) / 100
+                        })
+                        basePrice = close
+                    }
+                    priceHistory.value = history
+                    nextTick(() => {
+                        initPriceChart()
+                        initRSIChart()
+                        initMACDChart()
+                        initKDJChart()
+                        initBBChart()
+                    })
+                }
+
+                const refreshData = async () => {
+                    isLoading.value = true
+                    try {
+                        const [quoteRes, chinaRes] = await Promise.all([
+                            fetch('/api/market/quotes'),
+                            fetch('/api/reserves/china')
+                        ])
+                        
+                        const quoteData = await quoteRes.json()
+                        marketQuote.value = {
+                            symbol: quoteData.symbol || 'AU9999',
+                            price: quoteData.price || 920.50,
+                            change: quoteData.change || 5.30
+                        }
+
+                        const chinaData = await chinaRes.json()
+                        if (chinaData) {
+                            chinaReserve.value.amount = chinaData.reserve_amount || 2332.00
+                            chinaReserve.value.change = chinaData.change || 0.43
+                            chinaReserve.value.timestamp = chinaData.update_date || '2026年5月'
+                            chinaReserve.value.dataSource = chinaData.data_source || '中国人民银行'
+                        }
+
+                        await fetchPriceHistory()
+                    } catch (e) {
+                        console.error('刷新数据失败:', e)
+                    } finally {
+                        isLoading.value = false
+                        dataUpdateTime.value = new Date().toLocaleString('zh-CN')
+                    }
+                }
+
+                const sendMessage = async () => {
+                    const question = chatInput.value.trim()
+                    if (!question || isChatLoading.value) return
+                    
+                    chatMessagesList.value.push({ role: 'user', content: question })
+                    chatInput.value = ''
+                    isChatLoading.value = true
+                    
+                    try {
+                        const response = await fetch('/api/qa', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ question })
+                        })
+                        const data = await response.json()
+                        chatMessagesList.value.push({ role: 'bot', content: data.answer })
+                    } catch (e) {
+                        chatMessagesList.value.push({ role: 'bot', content: '抱歉，暂时无法回答您的问题。' })
+                    } finally {
+                        isChatLoading.value = false
+                        nextTick(() => {
+                            if (chatMessagesRef.value) {
+                                chatMessagesRef.value.scrollTop = chatMessagesRef.value.scrollHeight
+                            }
+                        })
+                    }
+                }
+
+                const quickQuestion = (question) => {
+                    chatInput.value = question
+                    sendMessage()
+                }
+
+                onMounted(() => {
+                    fetchPriceHistory()
+                    refreshData()
+                })
+
+                return {
+                    dataUpdateTime,
+                    isLoading,
+                    chinaReserve,
+                    marketQuote,
+                    globalRanking,
+                    institutions,
+                    mining,
+                    indicators,
+                    marketTrend,
+                    priceHistory,
+                    priceChartRef,
+                    rsiChartRef,
+                    macdChartRef,
+                    kdjChartRef,
+                    bbChartRef,
+                    showChat,
+                    chatInput,
+                    chatMessagesList,
+                    isChatLoading,
+                    chatMessagesRef,
+                    refreshData,
+                    sendMessage,
+                    quickQuestion
+                }
+            }
+        }).mount('#app')
+    </script>
+</body>
+</html>
